@@ -2,8 +2,9 @@
 <html lang="th">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>TEN STATISTIC - Generator</title>
-    <!-- JSZip สำหรับมัดรวมไฟล์ดาวน์โหลดบน iPad -->
+    <!-- JSZip สำหรับมัดรวมไฟล์ดาวน์โหลด -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
@@ -20,7 +21,7 @@
             margin: 0;
         }
 
-        .tab-container { display: flex; gap: 15px; margin-bottom: 20px; }
+        .tab-container { display: flex; gap: 10px; margin-bottom: 20px; flex-wrap: wrap; justify-content: center; }
         .tab-btn { background-color: #d1d5db; color: #374151; border: none; padding: 12px 24px; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; transition: 0.3s; }
         .tab-btn:hover { background-color: #9ca3af; }
         .tab-btn.active { background-color: #a855f7; color: white; box-shadow: 0 4px 10px rgba(168, 85, 247, 0.4); }
@@ -143,21 +144,133 @@
         .bg-itunes { background-color: #b0a8b9 !important; color: #111827 !important;}
         .bg-billboard { background-color: #c0c0c0 !important; color: #111827 !important; }
 
-        .btn-download { margin-top: 10px; background-color: #a855f7; color: white; border: none; padding: 14px 28px; border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold; box-shadow: 0 4px 6px rgba(168, 85, 247, 0.3); transition: 0.2s; }
+        /* --- กลุ่มปุ่มดาวน์โหลด & มือถือ --- */
+        .action-bar {
+            display: none;
+            gap: 12px;
+            margin-top: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .btn-download {
+            background-color: #a855f7; color: white; border: none; padding: 14px 26px;
+            border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold;
+            box-shadow: 0 4px 6px rgba(168, 85, 247, 0.3); transition: 0.2s;
+            font-family: 'Montserrat', 'Noto Sans Thai', sans-serif;
+        }
         .btn-download:hover { background-color: #9333ea; transform: translateY(-2px); }
-        #loading { font-weight: bold; margin-bottom: 20px; font-size: 18px; color: #333; }
+
+        .btn-mobile {
+            background-color: #10b981; color: white; border: none; padding: 14px 26px;
+            border-radius: 8px; font-size: 16px; cursor: pointer; font-weight: bold;
+            box-shadow: 0 4px 6px rgba(16, 185, 129, 0.3); transition: 0.2s;
+            font-family: 'Montserrat', 'Noto Sans Thai', sans-serif;
+        }
+        .btn-mobile:hover { background-color: #059669; transform: translateY(-2px); }
+
+        #loading { 
+            font-weight: bold; margin-bottom: 20px; font-size: 18px; color: #333; 
+            text-align: center; background-color: #fff; padding: 15px 30px; 
+            border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        }
+        .loading-sub { font-size: 14px; color: #6b7280; font-weight: normal; margin-top: 5px; }
+
+        /* --- หน้าต่างพรีวิวสำหรับมือถือ (กดแช่เซฟ / คัดลอก) --- */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(17, 24, 39, 0.85);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            padding: 15px;
+            box-sizing: border-box;
+        }
+        .modal-overlay.open { display: flex; }
+
+        .modal-content {
+            background: #ffffff;
+            width: 100%;
+            max-width: 650px;
+            max-height: 90vh;
+            border-radius: 16px;
+            padding: 20px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            position: relative;
+            text-align: center;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            border-bottom: 1px solid #e5e7eb;
+            padding-bottom: 12px;
+        }
+        .modal-header h2 { margin: 0; font-size: 18px; color: #111827; }
+        .btn-close {
+            background: #ef4444; color: white; border: none; border-radius: 8px;
+            padding: 6px 14px; font-weight: bold; cursor: pointer; font-size: 14px;
+        }
+        .modal-tip {
+            background: #f3effc; color: #4c3c6d; padding: 10px 14px;
+            border-radius: 8px; font-size: 13.5px; margin-bottom: 18px; line-height: 1.5;
+        }
+        .preview-card {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 12px;
+            padding: 14px;
+            margin-bottom: 20px;
+        }
+        .preview-card-title {
+            font-size: 14px; font-weight: 700; color: #374151; margin-bottom: 10px;
+        }
+        .preview-card img {
+            width: 100%;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+            -webkit-touch-callout: default; /* เปิดให้ iOS กดแช่เซฟรูปได้ */
+            user-select: auto;
+            display: block;
+            margin-bottom: 12px;
+        }
+        .btn-copy-img {
+            background-color: #3b82f6; color: white; border: none;
+            padding: 10px 20px; border-radius: 8px; font-size: 14px;
+            font-weight: bold; cursor: pointer; width: 100%;
+            font-family: 'Montserrat', 'Noto Sans Thai', sans-serif;
+            transition: 0.2s;
+        }
+        .btn-copy-img:hover { background-color: #2563eb; }
+        .btn-copy-img.copied { background-color: #10b981; }
     </style>
 </head>
 <body>
 
     <div class="tab-container" id="tabs">
-        <button class="tab-btn active" onclick="switchTab('tab-overall')">📊 OVERALL</button>
-        <button class="tab-btn" onclick="switchTab('tab-spo')">🎧 SPOTIFY</button>
-        <button class="tab-btn" onclick="switchTab('tab-ytms')">🎵 YT MUSIC</button>
-        <button class="tab-btn" onclick="switchTab('tab-charts')">📈 CHARTS</button>
+        <button class="tab-btn active" onclick="switchTab('tab-overall', event)">📊 OVERALL</button>
+        <button class="tab-btn" onclick="switchTab('tab-spo', event)">🎧 SPOTIFY</button>
+        <button class="tab-btn" onclick="switchTab('tab-ytms', event)">🎵 YT MUSIC</button>
+        <button class="tab-btn" onclick="switchTab('tab-charts', event)">📈 CHARTS</button>
     </div>
 
-    <div id="loading">⏳ กำลังประมวลผลข้อมูล และจัดหน้ากระดาษ...</div>
+    <div id="loading">
+        ⏳ กำลังเชื่อมต่อเซิร์ฟเวอร์...
+        <div class="loading-sub">กรุณารอสักครู่ (อาจใช้เวลา 5-10 วินาที)</div>
+    </div>
+
+    <!-- กลุ่มปุ่มใช้งาน (ย้ายมาไว้ด้านบนด้วยเพื่อให้มือถือไม่ต้องเลื่อนหาไกล) -->
+    <div class="action-bar" id="action-bar">
+        <button class="btn-mobile" onclick="openMobilePreview()" id="btn-mobile">📱 สร้างรูปสำหรับมือถือ (กดแช่เซฟ / คัดลอก)</button>
+        <button class="btn-download" onclick="saveAsImage()" id="btn-save">📥 ดาวน์โหลดไฟล์ (PNG / ZIP)</button>
+    </div>
 
     <!-- แท็บ 1: OVERALL -->
     <div class="tab-section active" id="tab-overall">
@@ -206,7 +319,20 @@
         <div id="content-charts"></div>
     </div>
 
-    <button class="btn-download" onclick="saveAsImage()" style="display: none;" id="btn-save">📸 ดาวน์โหลดรูปภาพทั้งหมดในหน้านี้</button>
+    <!-- หน้าต่างพรีวิวรูปภาพสำหรับมือถือ -->
+    <div class="modal-overlay" id="mobile-modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>📱 รูปภาพพร้อมใช้งาน</h2>
+                <button class="btn-close" onclick="closeMobilePreview()">✕ ปิด</button>
+            </div>
+            <div class="modal-tip">
+                💡 <b>วิธีเซฟลงมือถือ:</b> เอานิ้ว <b>กดแช่ที่รูปภาพ</b> แล้วเลือก "บันทึกลงรูปภาพ" (Save to Photos)<br>
+                💡 <b>วิธีเอาไปโพสต์ X:</b> กดปุ่ม <b>คัดลอกรูปภาพ</b> ด้านล่างรูป แล้วไปกดวาง (Paste) ในแอป X ได้เลย!
+            </div>
+            <div id="mobile-preview-list"></div>
+        </div>
+    </div>
 
     <script>
         const CSV_OVERALL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTS13SniBy8Q6Z-FJlhMVqqQZrTdsC2u_IKaR_4P8kCyJHaDk56_5dsG6jGR3yUOesFAn-L1j8ab2zP/pub?gid=60150505&single=true&output=csv';
@@ -216,12 +342,13 @@
 
         let currentActiveTab = 'tab-overall';
         let globalDateText = '10/10/26'; 
+        let generatedBlobs = []; // เก็บไฟล์รูปชั่วคราวสำหรับปุ่ม Copy
 
-        function switchTab(tabId) {
+        function switchTab(tabId, evt) {
             document.querySelectorAll('.tab-section').forEach(el => el.classList.remove('active'));
             document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
             document.getElementById(tabId).classList.add('active');
-            event.target.classList.add('active');
+            if (evt && evt.target) evt.target.classList.add('active');
             currentActiveTab = tabId;
         }
 
@@ -247,6 +374,13 @@
             if (isNaN(num)) return numStr;
             if (numStr.includes('M') || numStr.includes('K')) return numStr;
             return num.toLocaleString();
+        }
+
+        function updateLoadingText(mainText, subText) {
+            const loadingDiv = document.getElementById('loading');
+            if(loadingDiv) {
+                loadingDiv.innerHTML = `${mainText} <div class="loading-sub">${subText || ''}</div>`;
+            }
         }
 
         async function fetchCSV(url) {
@@ -522,7 +656,6 @@
             document.getElementById(tabContentId).innerHTML = finalHtml;
         }
 
-        // --- แก้ปัญหาหัวข้อชาร์ตผีหลอก (ไม่มีข้อมูลเพลงแต่โผล่มา) ---
         function processChartsSplitted(data) {
             let rows = [];
 
@@ -539,17 +672,13 @@
                 let colF = String(row[5] || '').trim(); 
 
                 if (colE.toUpperCase() === 'NO.') {
-                    // ระบบดักจับผีหลอก: เช็กแถวถัดไปว่ามีข้อมูลชาร์ตจริงๆ ไหม ถ้าช่อง No. ในแถวถัดไปว่างเปล่า = ชาร์ตผีหลอก
                     let isGhostChart = true;
                     if (i + 1 < data.length) {
                         let nextRowColE = String(data[i+1][4] || '').trim();
-                        // ถ้าแถวถัดไปมีเลข No. กรอกอยู่ แสดงว่ามีข้อมูลจริง ไม่ใช่ผีหลอก
                         if (nextRowColE !== '' && nextRowColE.toUpperCase() !== 'NO.') {
                             isGhostChart = false;
                         }
                     }
-
-                    // ถ้าเป็นชาร์ตผีหลอก (ไม่มีข้อมูล) ให้ข้ามบรรทัดนี้ไปเลย ไม่ต้องวาด!
                     if (isGhostChart) continue;
 
                     let bgClass = 'bg-itunes'; 
@@ -584,135 +713,4 @@
             }
 
             let pages = [];
-            let currentPage = { rowsHtml: '', height: 200 }; 
-
-            rows.forEach(r => {
-                if (currentPage.height + r.height > 960 && currentPage.height > 200) {
-                    pages.push(currentPage);
-                    currentPage = { rowsHtml: '', height: 200 };
-                }
-                currentPage.rowsHtml += r.html;
-                currentPage.height += r.height;
-            });
-            if (currentPage.rowsHtml !== '') {
-                pages.push(currentPage);
-            }
-
-            let finalHtml = '';
-            pages.forEach((page, index) => {
-                let headerHtml = `
-                <div class="overall-header" style="margin-bottom: 30px;">
-                    <h1 style="font-size: 56px; color: #111827; margin: 0;"><span>TEN's</span> Music Charts</h1>
-                    <p style="margin-top: 10px; font-size: 20px; font-weight: 700; color: #111827; letter-spacing: 1px;">TEN LEE TEAM • ${globalDateText}</p>
-                </div>`;
-
-                finalHtml += `
-                <div class="page-slice" style="width: 1200px; padding-bottom: ${pages.length > 1 ? '60px' : '40px'};">
-                    ${headerHtml}
-                    <div class="charts-wrapper">
-                        <table class="charts-table">
-                            ${page.rowsHtml}
-                        </table>
-                    </div>
-                    ${pages.length > 1 ? `<div style="position: absolute; bottom: 20px; right: 40px; color: #9ca3af; font-size: 12px; font-weight: bold;">Page ${index + 1}/${pages.length}</div>` : ''}
-                </div>`;
-            });
-
-            document.getElementById('content-charts').innerHTML = finalHtml;
-        }
-
-        async function loadAllData() {
-            try {
-                const dataOverall = await fetchCSV(CSV_OVERALL);
-                if (dataOverall) processOverall(dataOverall);
-
-                const [dataSpo, dataYtms, dataCharts] = await Promise.all([
-                    fetchCSV(CSV_SPO),
-                    fetchCSV(CSV_YTMS),
-                    fetchCSV(CSV_CHARTS)
-                ]);
-
-                if (dataSpo) processCanvaTableSplitted(dataSpo, 'content-spo', true);
-                if (dataYtms) processCanvaTableSplitted(dataYtms, 'content-ytms', false);
-                if (dataCharts) processChartsSplitted(dataCharts);
-
-                document.getElementById('loading').style.display = 'none';
-                document.getElementById('btn-save').style.display = 'block';
-            } catch (error) {
-                console.error("Load all data error: ", error);
-                document.getElementById('loading').innerText = '❌ เกิดข้อผิดพลาดในการโหลดข้อมูล (กรุณารีเฟรชหน้าเว็บใหม่)';
-            }
-        }
-
-        window.onload = loadAllData;
-
-        async function saveAsImage() {
-            const btn = document.getElementById('btn-save');
-            const oldText = btn.innerText;
-            btn.innerText = '⏳ กำลังแพ็กไฟล์รูปภาพ... (กรุณารอสักครู่)';
-
-            await new Promise(r => setTimeout(r, 1500));
-
-            let targets = [];
-            let prefixName = '';
-
-            if (currentActiveTab === 'tab-overall') {
-                targets = [document.getElementById('overall-page')];
-                prefixName = 'Overall';
-            } else if (currentActiveTab === 'tab-spo') {
-                targets = Array.from(document.querySelectorAll('#content-spo .page-slice'));
-                prefixName = 'Spotify';
-            } else if (currentActiveTab === 'tab-ytms') {
-                targets = Array.from(document.querySelectorAll('#content-ytms .page-slice'));
-                prefixName = 'YTMusic';
-            } else if (currentActiveTab === 'tab-charts') {
-                targets = Array.from(document.querySelectorAll('#content-charts .page-slice'));
-                prefixName = 'Charts';
-            }
-
-            if (targets.length > 1) {
-                const zip = new JSZip();
-                
-                for (let i = 0; i < targets.length; i++) {
-                    let bgColor = '#f3effc'; 
-                    if(currentActiveTab === 'tab-charts') bgColor = '#e5e7eb';
-
-                    const canvas = await html2canvas(targets[i], {
-                        scale: 2, 
-                        backgroundColor: bgColor, 
-                        useCORS: true,
-                        logging: false 
-                    });
-                    
-                    const imgData = canvas.toDataURL('image/png').split(',')[1];
-                    zip.file(`TEN_STAT_${prefixName}_Part${i+1}.png`, imgData, {base64: true});
-                }
-                
-                const content = await zip.generateAsync({type: "blob"});
-                const link = document.createElement('a');
-                link.href = URL.createObjectURL(content);
-                link.download = `TEN_STAT_${prefixName}.zip`;
-                link.click();
-
-            } else {
-                let bgColor = '#f3effc'; 
-                if(currentActiveTab === 'tab-overall' || currentActiveTab === 'tab-charts') bgColor = '#e5e7eb';
-
-                const canvas = await html2canvas(targets[0], {
-                    scale: 2, 
-                    backgroundColor: bgColor, 
-                    useCORS: true,
-                    logging: false
-                });
-                
-                const link = document.createElement('a');
-                link.download = `TEN_STAT_${prefixName}.png`;
-                link.href = canvas.toDataURL('image/png');
-                link.click();
-            }
-
-            btn.innerText = oldText;
-        }
-    </script>
-</body>
-</html>
+            let currentPage = { rowsHtml: '', height: 200 };
