@@ -236,7 +236,7 @@
             height: auto;
             border-radius: 8px;
             box-shadow: 0 2px 8px rgba(0,0,0,0.12);
-            -webkit-touch-callout: default; /* เปิดให้ iOS กดแช่เซฟรูปได้ */
+            -webkit-touch-callout: default;
             user-select: auto;
             display: block;
             margin-bottom: 12px;
@@ -263,10 +263,10 @@
 
     <div id="loading">
         ⏳ กำลังเชื่อมต่อเซิร์ฟเวอร์...
-        <div class="loading-sub">กรุณารอสักครู่ (อาจใช้เวลา 5-10 วินาที)</div>
+        <div class="loading-sub">กรุณารอสักครู่ (ตัดเวลาอัตโนมัติใน 15 วินาทีหากเซิร์ฟเวอร์ช้า)</div>
     </div>
 
-    <!-- กลุ่มปุ่มใช้งาน (ย้ายมาไว้ด้านบนด้วยเพื่อให้มือถือไม่ต้องเลื่อนหาไกล) -->
+    <!-- กลุ่มปุ่มใช้งาน -->
     <div class="action-bar" id="action-bar">
         <button class="btn-mobile" onclick="openMobilePreview()" id="btn-mobile">📱 สร้างรูปสำหรับมือถือ (กดแช่เซฟ / คัดลอก)</button>
         <button class="btn-download" onclick="saveAsImage()" id="btn-save">📥 ดาวน์โหลดไฟล์ (PNG / ZIP)</button>
@@ -342,7 +342,7 @@
 
         let currentActiveTab = 'tab-overall';
         let globalDateText = '10/10/26'; 
-        let generatedBlobs = []; // เก็บไฟล์รูปชั่วคราวสำหรับปุ่ม Copy
+        let generatedBlobs = [];
 
         function switchTab(tabId, evt) {
             document.querySelectorAll('.tab-section').forEach(el => el.classList.remove('active'));
@@ -383,14 +383,18 @@
             }
         }
 
-        async function fetchCSV(url) {
+        async function fetchCSV(url, name, timeoutMs = 15000) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
             try {
-                const response = await fetch(url);
-                if (!response.ok) return null;
+                const response = await fetch(url, { signal: controller.signal, cache: 'no-store' });
+                clearTimeout(timer);
+                if (!response.ok) return { data: null, error: name };
                 const text = await response.text();
-                return Papa.parse(text).data;
+                return { data: Papa.parse(text).data, error: null };
             } catch (err) {
-                return null;
+                clearTimeout(timer);
+                return { data: null, error: name };
             }
         }
 
@@ -713,4 +717,206 @@
             }
 
             let pages = [];
-            let currentPage = { rowsHtml: '', height: 200 };
+            let currentPage = { rowsHtml: '', height: 200 }; 
+
+            rows.forEach(r => {
+                if (currentPage.height + r.height > 960 && currentPage.height > 200) {
+                    pages.push(currentPage);
+                    currentPage = { rowsHtml: '', height: 200 };
+                }
+                currentPage.rowsHtml += r.html;
+                currentPage.height += r.height;
+            });
+            if (currentPage.rowsHtml !== '') {
+                pages.push(currentPage);
+            }
+
+            let finalHtml = '';
+            pages.forEach((page, index) => {
+                let headerHtml = `
+                <div class="overall-header" style="margin-bottom: 30px;">
+                    <h1 style="font-size: 56px; color: #111827; margin: 0;"><span>TEN's</span> Music Charts</h1>
+                    <p style="margin-top: 10px; font-size: 20px; font-weight: 700; color: #111827; letter-spacing: 1px;">TEN LEE TEAM • ${globalDateText}</p>
+                </div>`;
+
+                finalHtml += `
+                <div class="page-slice" style="width: 1200px; padding-bottom: ${pages.length > 1 ? '60px' : '40px'};">
+                    ${headerHtml}
+                    <div class="charts-wrapper">
+                        <table class="charts-table">
+                            ${page.rowsHtml}
+                        </table>
+                    </div>
+                    ${pages.length > 1 ? `<div style="position: absolute; bottom: 20px; right: 40px; color: #9ca3af; font-size: 12px; font-weight: bold;">Page ${index + 1}/${pages.length}</div>` : ''}
+                </div>`;
+            });
+
+            document.getElementById('content-charts').innerHTML = finalHtml;
+        }
+
+        async function loadAllData() {
+            try {
+                updateLoadingText('⏳ กำลังดึงข้อมูลทั้ง 4 แท็บพร้อมกัน...', 'รอสักครู่ (ตัดเวลาอัตโนมัติใน 15 วินาทีหากเซิร์ฟเวอร์ช้า)');
+
+                const [resOverall, resSpo, resYtms, resCharts] = await Promise.all([
+                    fetchCSV(CSV_OVERALL, 'OVERALL'),
+                    fetchCSV(CSV_SPO, 'SPOTIFY'),
+                    fetchCSV(CSV_YTMS, 'YT MUSIC'),
+                    fetchCSV(CSV_CHARTS, 'CHARTS')
+                ]);
+
+                if (resOverall.data) processOverall(resOverall.data);
+                if (resSpo.data) processCanvaTableSplitted(resSpo.data, 'content-spo', true);
+                if (resYtms.data) processCanvaTableSplitted(resYtms.data, 'content-ytms', false);
+                if (resCharts.data) processChartsSplitted(resCharts.data);
+
+                const failedTabs = [resOverall, resSpo, resYtms, resCharts]
+                    .filter(r => r.error)
+                    .map(r => r.error);
+
+                if (failedTabs.length === 4) {
+                    updateLoadingText('❌ ดึงข้อมูลจาก Google Sheets ไม่สำเร็จ', 'กรุณาเช็กอินเทอร์เน็ต หรือตรวจสอบว่ายังเปิด Publish to web ในชีทอยู่ไหม แล้วลองรีเฟรชใหม่ค่ะ');
+                } else {
+                    if (failedTabs.length > 0) {
+                        updateLoadingText(`⚠️ โหลดไม่สำเร็จบางแท็บ: ${failedTabs.join(', ')}`, 'แท็บอื่นใช้งานได้ปกติ กดรีเฟรชเพื่อลองดึงใหม่อีกครั้ง');
+                    } else {
+                        document.getElementById('loading').style.display = 'none';
+                    }
+                    document.getElementById('action-bar').style.display = 'flex';
+                }
+            } catch (error) {
+                console.error("Load all data error: ", error);
+                updateLoadingText('❌ เกิดข้อผิดพลาดในการโหลดข้อมูล', 'กรุณาลองรีเฟรชหน้าเว็บใหม่อีกครั้ง');
+            }
+        }
+
+        window.onload = loadAllData;
+
+        function getCurrentTargets() {
+            if (currentActiveTab === 'tab-overall') {
+                return { targets: [document.getElementById('overall-page')], prefix: 'Overall', bgColor: '#e5e7eb' };
+            } else if (currentActiveTab === 'tab-spo') {
+                return { targets: Array.from(document.querySelectorAll('#content-spo .page-slice')), prefix: 'Spotify', bgColor: '#f3effc' };
+            } else if (currentActiveTab === 'tab-ytms') {
+                return { targets: Array.from(document.querySelectorAll('#content-ytms .page-slice')), prefix: 'YTMusic', bgColor: '#f3effc' };
+            } else {
+                return { targets: Array.from(document.querySelectorAll('#content-charts .page-slice')), prefix: 'Charts', bgColor: '#e5e7eb' };
+            }
+        }
+
+        // --- ฟีเจอร์สำหรับมือถือ: กดแช่เซฟ / กดคัดลอก ---
+        async function openMobilePreview() {
+            const btn = document.getElementById('btn-mobile');
+            const oldText = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = '⏳ กำลังสร้างรูปภาพ...';
+
+            await new Promise(r => setTimeout(r, 800));
+
+            const { targets, prefix, bgColor } = getCurrentTargets();
+            const listEl = document.getElementById('mobile-preview-list');
+            listEl.innerHTML = '';
+            generatedBlobs = [];
+
+            for (let i = 0; i < targets.length; i++) {
+                btn.innerText = `📸 กำลังสร้างรูปที่ ${i + 1}/${targets.length}...`;
+                const canvas = await html2canvas(targets[i], {
+                    scale: 2,
+                    backgroundColor: bgColor,
+                    useCORS: true,
+                    logging: false
+                });
+
+                const dataUrl = canvas.toDataURL('image/png');
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+                const blobIndex = generatedBlobs.push(blob) - 1;
+
+                const titleText = targets.length > 1 ? `${prefix} - หน้า ${i + 1}/${targets.length}` : `${prefix}`;
+                const card = document.createElement('div');
+                card.className = 'preview-card';
+                card.innerHTML = `
+                    <div class="preview-card-title">${titleText}</div>
+                    <img src="${dataUrl}" alt="${titleText}" />
+                    <button class="btn-copy-img" onclick="copyImageToClipboard(${blobIndex}, this)">📋 คัดลอกรูปภาพนี้</button>
+                `;
+                listEl.appendChild(card);
+            }
+
+            document.getElementById('mobile-modal').classList.add('open');
+            btn.innerText = oldText;
+            btn.disabled = false;
+        }
+
+        function closeMobilePreview() {
+            document.getElementById('mobile-modal').classList.remove('open');
+        }
+
+        async function copyImageToClipboard(index, btnEl) {
+            const blob = generatedBlobs[index];
+            if (!blob) return;
+
+            try {
+                if (navigator.clipboard && window.ClipboardItem) {
+                    await navigator.clipboard.write([
+                        new ClipboardItem({ 'image/png': blob })
+                    ]);
+                    const originalText = btnEl.innerText;
+                    btnEl.innerText = '✅ คัดลอกแล้ว! ไปกดวางใน X ได้เลย';
+                    btnEl.classList.add('copied');
+                    setTimeout(() => {
+                        btnEl.innerText = originalText;
+                        btnEl.classList.remove('copied');
+                    }, 2500);
+                } else {
+                    alert('เบราว์เซอร์นี้ไม่รองรับปุ่มคัดลอกอัตโนมัติ\n👉 ให้เอานิ้ว "กดแช่ที่รูปภาพด้านบน" แล้วเลือก คัดลอก หรือ บันทึกลงรูปภาพ แทนได้เลยค่ะ');
+                }
+            } catch (err) {
+                alert('เบราว์เซอร์จำกัดสิทธิ์การคัดลอก\n👉 ให้เอานิ้ว "กดแช่ที่รูปภาพด้านบน" แล้วเลือก คัดลอก หรือ บันทึกลงรูปภาพ แทนได้เลยค่ะ');
+            }
+        }
+
+        // --- ดาวน์โหลดไฟล์แบบเดิม (PNG / ZIP) ---
+        async function saveAsImage() {
+            const btn = document.getElementById('btn-save');
+            const oldText = btn.innerText;
+            btn.disabled = true;
+            btn.innerText = '⏳ กำลังเตรียมพื้นที่สำหรับวาดรูป...';
+
+            await new Promise(r => setTimeout(r, 1500));
+
+            const { targets, prefix, bgColor } = getCurrentTargets();
+
+            if (targets.length > 1) {
+                const zip = new JSZip();
+                for (let i = 0; i < targets.length; i++) {
+                    btn.innerText = `📸 กำลังแคปภาพหน้าที่ ${i+1} จาก ${targets.length}...`;
+                    const canvas = await html2canvas(targets[i], {
+                        scale: 2, backgroundColor: bgColor, useCORS: true, logging: false
+                    });
+                    const imgData = canvas.toDataURL('image/png').split(',')[1];
+                    zip.file(`TEN_STAT_${prefix}_Part${i+1}.png`, imgData, {base64: true});
+                }
+                
+                btn.innerText = '📦 กำลังแพ็กรวมเป็นไฟล์ ZIP...';
+                const content = await zip.generateAsync({type: "blob"});
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(content);
+                link.download = `TEN_STAT_${prefix}.zip`;
+                link.click();
+            } else {
+                btn.innerText = '📸 กำลังแคปภาพ...';
+                const canvas = await html2canvas(targets[0], {
+                    scale: 2, backgroundColor: bgColor, useCORS: true, logging: false
+                });
+                const link = document.createElement('a');
+                link.download = `TEN_STAT_${prefix}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+            }
+
+            btn.innerText = oldText;
+            btn.disabled = false;
+        }
+    </script>
+</body>
+</html>
